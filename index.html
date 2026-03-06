@@ -1,0 +1,1218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FIBSCAN — Fib 0.786 + FRVP Realtime</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Oxanium:wght@300;400;600;700;800&display=swap');
+
+:root {
+  --bg: #030810;
+  --surface: #070f1e;
+  --card: #0a1628;
+  --border: #0d2040;
+  --accent: #00d4ff;
+  --gold: #f0b429;
+  --green: #00e676;
+  --red: #ff1744;
+  --purple: #bb86fc;
+  --text: #c8d8f0;
+  --dim: #4a6080;
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Oxanium', sans-serif;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+body::before {
+  content:'';
+  position:fixed; inset:0; pointer-events:none; z-index:0;
+  background:
+    radial-gradient(ellipse 60% 40% at 15% 10%, rgba(0,212,255,0.05) 0%, transparent 60%),
+    radial-gradient(ellipse 50% 50% at 85% 90%, rgba(187,134,252,0.04) 0%, transparent 60%);
+}
+
+body::after {
+  content:'';
+  position:fixed; inset:0; pointer-events:none; z-index:0;
+  background-image:
+    linear-gradient(rgba(0,212,255,0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,212,255,0.025) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+.container { position:relative; z-index:1; max-width:1440px; margin:0 auto; padding:20px; }
+
+/* ── HEADER ── */
+header {
+  display:flex; align-items:center; justify-content:space-between;
+  margin-bottom:20px; padding-bottom:18px; border-bottom:1px solid var(--border);
+  flex-wrap:wrap; gap:16px;
+}
+
+.logo { display:flex; align-items:center; gap:14px; }
+.logo-icon {
+  width:46px; height:46px; border-radius:10px;
+  background:linear-gradient(135deg, var(--accent), var(--purple));
+  display:flex; align-items:center; justify-content:center; font-size:22px;
+  box-shadow:0 0 24px rgba(0,212,255,0.35);
+}
+.logo h1 { font-size:24px; font-weight:800; letter-spacing:3px; color:#fff; }
+.logo sub { font-size:11px; color:var(--dim); letter-spacing:3px; display:block; margin-top:2px; }
+
+.header-right { display:flex; align-items:center; gap:24px; flex-wrap:wrap; }
+.hstat { text-align:right; }
+.hstat-val { font-size:20px; font-weight:700; font-family:'Share Tech Mono',monospace; }
+.hstat-label { font-size:10px; color:var(--dim); letter-spacing:2px; text-transform:uppercase; }
+
+/* ── STATUS BAR ── */
+.status-bar {
+  display:flex; align-items:center; gap:14px; margin-bottom:18px;
+  padding:10px 16px; background:var(--surface); border:1px solid var(--border);
+  border-radius:8px; font-family:'Share Tech Mono',monospace; font-size:12px;
+  flex-wrap:wrap; gap:10px;
+}
+
+.ws-dot {
+  width:8px; height:8px; border-radius:50%;
+  background:var(--dim); flex-shrink:0; transition:background 0.3s;
+}
+.ws-dot.connected { background:var(--green); box-shadow:0 0 8px var(--green); animation:pulse 1.8s ease-in-out infinite; }
+.ws-dot.error { background:var(--red); box-shadow:0 0 8px var(--red); }
+.ws-dot.loading { background:var(--gold); box-shadow:0 0 8px var(--gold); animation:pulse 0.6s ease-in-out infinite; }
+
+@keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.5;transform:scale(.8)} }
+
+.status-ws { color:var(--dim); }
+.status-ws.on { color:var(--green); }
+.status-ws.err { color:var(--red); }
+.status-ws.loading { color:var(--gold); }
+.sep { color:var(--border); }
+.accent-text { color:var(--accent); }
+.gold-text { color:var(--gold); }
+.dim-text { color:var(--dim); }
+
+.scan-btn {
+  margin-left:auto; padding:8px 22px;
+  background:linear-gradient(135deg, var(--accent), #0090b0);
+  border:none; border-radius:6px; color:#000;
+  font-family:'Oxanium',sans-serif; font-weight:800; font-size:12px;
+  letter-spacing:2px; cursor:pointer; transition:all .2s; white-space:nowrap;
+}
+.scan-btn:hover { transform:translateY(-1px); box-shadow:0 4px 20px rgba(0,212,255,.4); }
+.scan-btn:disabled { opacity:.5; cursor:not-allowed; transform:none; }
+.scan-btn.scanning { background:linear-gradient(135deg,var(--gold),#c08020); animation:scanPulse .8s ease-in-out infinite; }
+@keyframes scanPulse { 0%,100%{opacity:1} 50%{opacity:.6} }
+
+/* ── CONTROLS ── */
+.controls {
+  display:flex; align-items:center; gap:10px; margin-bottom:18px; flex-wrap:wrap;
+}
+
+.ctrl-group {
+  display:flex; align-items:center; gap:8px;
+  background:var(--surface); border:1px solid var(--border);
+  border-radius:8px; padding:7px 14px;
+}
+.ctrl-label { font-size:10px; color:var(--dim); letter-spacing:2px; text-transform:uppercase; white-space:nowrap; }
+.ctrl-select {
+  background:transparent; border:none; color:var(--text);
+  font-family:'Oxanium',sans-serif; font-size:13px; outline:none; cursor:pointer;
+}
+.ctrl-select option { background:var(--card); }
+
+.tag-btn {
+  padding:6px 14px; border:1px solid var(--border); border-radius:20px;
+  background:transparent; color:var(--dim); font-family:'Oxanium',sans-serif;
+  font-size:12px; cursor:pointer; transition:all .2s; white-space:nowrap;
+}
+.tag-btn.active { border-color:var(--accent); color:var(--accent); background:rgba(0,212,255,.08); }
+.tag-btn:hover:not(.active) { border-color:var(--dim); color:var(--text); }
+
+/* ── LEGEND ── */
+.legend {
+  display:flex; gap:20px; margin-bottom:16px; padding:12px 16px;
+  background:var(--surface); border:1px solid var(--border); border-radius:8px;
+  font-size:11px; flex-wrap:wrap; color:var(--dim);
+}
+.legend-item { display:flex; align-items:center; gap:7px; }
+.leg-dot { width:9px; height:9px; border-radius:2px; flex-shrink:0; }
+
+/* ── TABLE ── */
+.table-wrap {
+  overflow-x:auto; border:1px solid var(--border);
+  border-radius:12px; background:var(--surface);
+  margin-bottom:20px;
+}
+
+table { width:100%; border-collapse:collapse; font-size:13px; }
+
+thead th {
+  padding:13px 15px; text-align:left; font-size:10px;
+  letter-spacing:2px; text-transform:uppercase; color:var(--dim);
+  border-bottom:1px solid var(--border); white-space:nowrap;
+  cursor:pointer; user-select:none;
+}
+thead th:hover { color:var(--accent); }
+thead th.sorted { color:var(--accent); }
+.sort-icon { margin-left:4px; opacity:.4; }
+thead th.sorted .sort-icon { opacity:1; }
+
+tbody tr {
+  border-bottom:1px solid rgba(13,32,64,.6);
+  transition:background .15s; cursor:pointer;
+}
+tbody tr:hover { background:rgba(0,212,255,.04); }
+tbody tr:last-child { border-bottom:none; }
+tbody tr.updated { animation:rowFlash .6s ease; }
+@keyframes rowFlash { 0%{background:rgba(0,212,255,.12)} 100%{background:transparent} }
+
+td { padding:13px 15px; white-space:nowrap; font-family:'Share Tech Mono',monospace; }
+
+.coin-cell { display:flex; align-items:center; gap:10px; font-family:'Oxanium',sans-serif; }
+.coin-icon {
+  width:34px; height:34px; border-radius:8px;
+  display:flex; align-items:center; justify-content:center;
+  font-size:15px; font-weight:800; color:#000; flex-shrink:0;
+}
+.coin-name { font-weight:700; color:#fff; font-size:14px; }
+.coin-pair { font-size:10px; color:var(--dim); font-family:'Share Tech Mono',monospace; }
+
+.price-cell { color:#fff; font-size:14px; }
+.price-flash-up { animation:flashUp .5s ease; }
+.price-flash-dn { animation:flashDn .5s ease; }
+@keyframes flashUp { 0%{color:var(--green)} 100%{color:#fff} }
+@keyframes flashDn { 0%{color:var(--red)} 100%{color:#fff} }
+
+.change { font-weight:600; }
+.up { color:var(--green); }
+.dn { color:var(--red); }
+
+.fib-zone {
+  display:inline-flex; align-items:center; gap:5px;
+  padding:4px 10px; border-radius:4px; font-size:11px; font-weight:700; letter-spacing:1px;
+}
+.fib-zone.at    { background:rgba(240,180,41,.2); color:var(--gold); border:1px solid rgba(240,180,41,.5); animation:fibGlow 2s ease-in-out infinite; }
+.fib-zone.near  { background:rgba(240,180,41,.1); color:var(--gold); border:1px solid rgba(240,180,41,.3); }
+.fib-zone.above { background:rgba(0,230,118,.1); color:var(--green); border:1px solid rgba(0,230,118,.3); }
+.fib-zone.below { background:rgba(255,23,68,.1); color:var(--red); border:1px solid rgba(255,23,68,.3); }
+@keyframes fibGlow { 0%,100%{box-shadow:0 0 6px rgba(240,180,41,.4)} 50%{box-shadow:0 0 16px rgba(240,180,41,.8)} }
+
+.frvp-wrap { display:flex; align-items:center; gap:8px; }
+.frvp-bar-bg { width:72px; height:7px; background:var(--border); border-radius:4px; overflow:hidden; }
+.frvp-bar-fill { height:100%; border-radius:4px; transition:width .5s; }
+.frvp-bar-fill.hi { background:linear-gradient(90deg,var(--accent),var(--purple)); }
+.frvp-bar-fill.md { background:linear-gradient(90deg,var(--gold),#c08020); }
+.frvp-bar-fill.lo { background:var(--dim); }
+.frvp-tag {
+  font-size:10px; padding:2px 7px; border-radius:3px; letter-spacing:1px;
+}
+.frvp-tag.poc { background:rgba(0,212,255,.2); color:var(--accent); border:1px solid rgba(0,212,255,.4); }
+.frvp-tag.vah { background:rgba(0,230,118,.15); color:var(--green); }
+.frvp-tag.val { background:rgba(255,23,68,.15); color:var(--red); }
+
+.signal {
+  display:inline-flex; align-items:center; gap:5px;
+  padding:5px 11px; border-radius:6px; font-size:11px; font-weight:800;
+  letter-spacing:1.5px; text-transform:uppercase; white-space:nowrap;
+}
+.signal.strong-buy { background:rgba(0,230,118,.2); color:var(--green); border:1px solid rgba(0,230,118,.5); box-shadow:0 0 10px rgba(0,230,118,.2); }
+.signal.buy        { background:rgba(0,230,118,.1); color:#00b85a; border:1px solid rgba(0,230,118,.3); }
+.signal.watch      { background:rgba(240,180,41,.1); color:var(--gold); border:1px solid rgba(240,180,41,.3); }
+.signal.neutral    { background:rgba(74,96,128,.2); color:var(--dim); border:1px solid var(--border); }
+.signal.sell       { background:rgba(255,23,68,.1); color:var(--red); border:1px solid rgba(255,23,68,.3); }
+
+.score-wrap { display:flex; align-items:center; gap:7px; }
+.score-bar { width:44px; height:5px; background:var(--border); border-radius:3px; overflow:hidden; }
+.score-fill { height:100%; border-radius:3px; background:linear-gradient(90deg,var(--red),var(--gold),var(--green)); }
+
+/* ── EMPTY / LOADING STATE ── */
+.empty-row td { text-align:center; padding:48px 20px; color:var(--dim); font-family:'Share Tech Mono',monospace; }
+.spinner { display:inline-block; animation:spin 1s linear infinite; }
+@keyframes spin { 100%{transform:rotate(360deg)} }
+
+/* ── DETAIL PANEL ── */
+.overlay {
+  position:fixed; inset:0; background:rgba(0,0,0,.55);
+  z-index:99; opacity:0; pointer-events:none; transition:opacity .3s;
+}
+.overlay.show { opacity:1; pointer-events:all; }
+
+.detail-panel {
+  position:fixed; right:-500px; top:0; bottom:0; width:480px;
+  background:var(--card); border-left:1px solid var(--border);
+  z-index:100; transition:right .3s cubic-bezier(.4,0,.2,1);
+  overflow-y:auto; padding:28px 22px;
+}
+.detail-panel.open { right:0; }
+
+.detail-close {
+  position:absolute; top:18px; right:18px;
+  background:var(--surface); border:1px solid var(--border);
+  color:var(--dim); width:32px; height:32px; border-radius:6px;
+  cursor:pointer; font-size:16px; display:flex; align-items:center; justify-content:center;
+}
+.detail-close:hover { color:var(--text); border-color:var(--accent); }
+
+.detail-header { display:flex; align-items:center; gap:14px; margin-bottom:20px; margin-top:6px; }
+.detail-icon { width:54px; height:54px; border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:24px; font-weight:800; color:#000; }
+.detail-name { font-size:22px; font-weight:800; color:#fff; }
+.detail-price { font-size:18px; color:var(--accent); font-family:'Share Tech Mono',monospace; margin-top:3px; }
+
+.sec-title { font-size:10px; letter-spacing:3px; color:var(--dim); text-transform:uppercase; margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid var(--border); }
+
+.metrics-grid { display:grid; grid-template-columns:1fr 1fr; gap:9px; margin-bottom:20px; }
+.metric-card { background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:11px 13px; }
+.metric-label { font-size:10px; color:var(--dim); letter-spacing:2px; text-transform:uppercase; margin-bottom:5px; }
+.metric-val { font-size:15px; font-weight:700; font-family:'Share Tech Mono',monospace; }
+
+.fib-ladder { margin-bottom:20px; }
+.fib-row {
+  display:flex; align-items:center; gap:10px;
+  padding:7px 0; border-bottom:1px solid rgba(13,32,64,.5);
+  font-family:'Share Tech Mono',monospace; font-size:12px;
+}
+.fib-row.current { background:rgba(240,180,41,.06); border-left:3px solid var(--gold); padding-left:9px; border-radius:0 4px 4px 0; }
+.fib-lv { width:48px; color:var(--gold); font-weight:700; }
+.fib-px { flex:1; }
+.fib-badge { padding:2px 7px; border-radius:3px; font-size:10px; letter-spacing:1px; }
+.fib-badge.cur { background:rgba(240,180,41,.3); color:var(--gold); border:1px solid var(--gold); animation:fibGlow 1.5s ease-in-out infinite; }
+.fib-badge.sup { background:rgba(0,230,118,.15); color:var(--green); }
+.fib-badge.res { background:rgba(255,23,68,.15); color:var(--red); }
+.fib-badge.golden { background:rgba(240,180,41,.15); color:var(--gold); font-size:9px; }
+
+.frvp-visual { background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:12px; margin-bottom:20px; }
+.frvp-row { display:flex; align-items:center; gap:8px; margin-bottom:3px; }
+.frvp-pl { width:68px; font-family:'Share Tech Mono',monospace; font-size:10px; color:var(--dim); text-align:right; }
+.frvp-vb { height:11px; border-radius:2px; min-width:4px; }
+
+.note-box { padding:14px; background:var(--surface); border:1px solid var(--border); border-radius:8px; font-size:11px; color:var(--dim); line-height:1.9; }
+
+/* ── FOOTER ── */
+footer { text-align:center; font-size:11px; color:var(--dim); letter-spacing:1px; padding-top:18px; border-top:1px solid var(--border); }
+
+/* ── TOAST ── */
+.toast {
+  position:fixed; bottom:22px; left:50%;
+  transform:translateX(-50%) translateY(60px);
+  background:var(--card); border:1px solid var(--accent); color:var(--accent);
+  padding:11px 22px; border-radius:8px; font-size:13px; z-index:200;
+  transition:transform .3s; font-family:'Share Tech Mono',monospace;
+  white-space:nowrap;
+}
+.toast.show { transform:translateX(-50%) translateY(0); }
+
+::-webkit-scrollbar { width:5px; }
+::-webkit-scrollbar-track { background:var(--bg); }
+::-webkit-scrollbar-thumb { background:var(--border); border-radius:3px; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- HEADER -->
+  <header>
+    <div class="logo">
+      <div class="logo-icon">⬡</div>
+      <div>
+        <h1>FIBSCAN</h1>
+        <sub>FIB 0.786 · FRVP · REALTIME BINANCE</sub>
+      </div>
+    </div>
+    <div class="header-right">
+      <div class="hstat">
+        <div class="hstat-val" id="hTotal" style="color:var(--accent)">—</div>
+        <div class="hstat-label">Pairs Scanned</div>
+      </div>
+      <div class="hstat">
+        <div class="hstat-val" id="hStrong" style="color:var(--green)">—</div>
+        <div class="hstat-label">Strong Buy</div>
+      </div>
+      <div class="hstat">
+        <div class="hstat-val" id="hWatch" style="color:var(--gold)">—</div>
+        <div class="hstat-label">Watching</div>
+      </div>
+      <div class="hstat">
+        <div class="hstat-val" id="hUpdated" style="color:var(--dim); font-size:13px">—</div>
+        <div class="hstat-label">Last Update</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- STATUS BAR -->
+  <div class="status-bar">
+    <div class="ws-dot" id="wsDot"></div>
+    <span class="status-ws" id="wsStatus">DISCONNECTED</span>
+    <span class="sep">|</span>
+    <span class="dim-text">BINANCE FUTURES</span>
+    <span class="sep">|</span>
+    <span class="dim-text">TF:</span>
+    <span class="gold-text" id="tfDisplay">4H</span>
+    <span class="sep">|</span>
+    <span class="dim-text">FIB GOLDEN ZONE:</span>
+    <span class="gold-text">0.75 – 0.786</span>
+    <span class="sep">|</span>
+    <span class="dim-text">PRICES:</span>
+    <span class="accent-text" id="liveTime">--:--:--</span>
+    <button class="scan-btn" id="scanBtn" onclick="startScan()">▶ START SCAN</button>
+  </div>
+
+  <!-- CONTROLS -->
+  <div class="controls">
+    <div class="ctrl-group">
+      <span class="ctrl-label">Timeframe</span>
+      <select class="ctrl-select" id="tfSelect" onchange="onTFChange()">
+        <option value="1h">1H</option>
+        <option value="4h" selected>4H</option>
+        <option value="1d">1D</option>
+        <option value="1w">1W</option>
+      </select>
+    </div>
+    <div class="ctrl-group">
+      <span class="ctrl-label">Candles</span>
+      <select class="ctrl-select" id="candleLimit">
+        <option value="50">50</option>
+        <option value="100" selected>100</option>
+        <option value="200">200</option>
+      </select>
+    </div>
+    <div class="ctrl-group">
+      <span class="ctrl-label">Min Vol 24H</span>
+      <select class="ctrl-select" id="minVol">
+        <option value="500000">$500K+</option>
+        <option value="1000000" selected>$1M+</option>
+        <option value="5000000">$5M+</option>
+        <option value="10000000">$10M+</option>
+        <option value="50000000">$50M+</option>
+        <option value="100000000">$100M+</option>
+      </select>
+    </div>
+    <div class="ctrl-group">
+      <span class="ctrl-label">Max Pairs</span>
+      <select class="ctrl-select" id="maxPairs">
+        <option value="50">50</option>
+        <option value="100" selected>100</option>
+        <option value="200">200</option>
+        <option value="9999">Semua</option>
+      </select>
+    </div>
+    <div class="ctrl-group">
+      <span class="ctrl-label">Near Zone %</span>
+      <select class="ctrl-select" id="nearPct">
+        <option value="1">±1%</option>
+        <option value="2" selected>±2%</option>
+        <option value="3">±3%</option>
+        <option value="5">±5%</option>
+      </select>
+    </div>
+    <button class="tag-btn active" onclick="setFilter(this,'all')">ALL</button>
+    <button class="tag-btn" onclick="setFilter(this,'strong-buy')">STRONG BUY</button>
+    <button class="tag-btn" onclick="setFilter(this,'buy')">BUY</button>
+    <button class="tag-btn" onclick="setFilter(this,'watch')">WATCH</button>
+    <button class="tag-btn" onclick="setFilter(this,'neutral')">NEUTRAL</button>
+  </div>
+
+  <!-- PROGRESS BAR -->
+  <div id="progressWrap" style="display:none; margin-bottom:14px;">
+    <div style="display:flex; justify-content:space-between; margin-bottom:6px; font-size:11px; font-family:'Share Tech Mono',monospace;">
+      <span id="progressLabel" style="color:var(--dim)">Memproses...</span>
+      <span id="progressPct" style="color:var(--accent)">0%</span>
+    </div>
+    <div style="height:4px; background:var(--border); border-radius:2px; overflow:hidden;">
+      <div id="progressBar" style="height:100%; width:0%; background:linear-gradient(90deg,var(--accent),var(--purple)); border-radius:2px; transition:width 0.3s;"></div>
+    </div>
+    <div style="margin-top:6px; font-size:11px; color:var(--dim); font-family:'Share Tech Mono',monospace;">
+      <span id="progressDetail">—</span>
+    </div>
+  </div>
+
+  <!-- LEGEND -->
+  <div class="legend">
+    <div class="legend-item"><div class="leg-dot" style="background:var(--gold)"></div>FIB 0.786 = Level retracement golden zone (0.75–0.786)</div>
+    <div class="legend-item"><div class="leg-dot" style="background:var(--accent)"></div>FRVP POC = Titik volume tertinggi di fixed range</div>
+    <div class="legend-item"><div class="leg-dot" style="background:var(--green)"></div>Strong Buy = Harga AT zona 0.786 + FRVP POC confluence</div>
+    <div class="legend-item"><div class="leg-dot" style="background:var(--purple)"></div>Score = Fib + FRVP + Volume confluence (0–100)</div>
+  </div>
+
+  <!-- TABLE -->
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th onclick="sortBy('sym')"># PAIR <span class="sort-icon">↕</span></th>
+          <th onclick="sortBy('price')">HARGA <span class="sort-icon">↕</span></th>
+          <th onclick="sortBy('change')">24H % <span class="sort-icon">↕</span></th>
+          <th>FIB 0.786 ZONA</th>
+          <th onclick="sortBy('fib786')">LEVEL 0.786 <span class="sort-icon">↕</span></th>
+          <th>FRVP NODE</th>
+          <th onclick="sortBy('vol')">VOLUME 24H <span class="sort-icon">↕</span></th>
+          <th onclick="sortBy('score')">SCORE <span class="sort-icon">↕</span></th>
+          <th>SIGNAL</th>
+        </tr>
+      </thead>
+      <tbody id="tbody">
+        <tr class="empty-row">
+          <td colspan="9">Tekan <strong style="color:var(--accent)">▶ START SCAN</strong> untuk mulai mengambil data Binance realtime...</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <footer>
+    FIBSCAN v3.0 &nbsp;·&nbsp; Data: Binance WebSocket + REST API &nbsp;·&nbsp;
+    Fibonacci 0.75/0.786 + Fixed Range Volume Profile &nbsp;·&nbsp;
+    <span style="color:var(--red)">⚠ BUKAN SARAN KEUANGAN — GUNAKAN UNTUK EDUKASI</span>
+  </footer>
+</div>
+
+<!-- OVERLAY + DETAIL -->
+<div class="overlay" id="overlay" onclick="closeDetail()"></div>
+<div class="detail-panel" id="detailPanel">
+  <button class="detail-close" onclick="closeDetail()">✕</button>
+  <div id="detailContent"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+//  CONFIG
+// ═══════════════════════════════════════════════════════════════
+const BINANCE_WS      = 'wss://stream.binance.com:9443/ws/!miniTicker@arr';
+const BINANCE_REST    = 'https://api.binance.com/api/v3/klines';
+const BINANCE_TICKER  = 'https://api.binance.com/api/v3/ticker/24hr';
+const BINANCE_XINFO   = 'https://api.binance.com/api/v3/exchangeInfo';
+
+// Dynamic — diisi saat fetch dari Binance
+let PAIRS = [];
+
+// Palet warna untuk koin yang tidak dikenal
+const COLOR_PALETTE = [
+  '#00d4ff','#bb86fc','#f0b429','#00e676','#ff6b35',
+  '#e84142','#627eea','#9945ff','#f7931a','#00aae4',
+  '#8247e5','#2a5ada','#e6007a','#00c08b','#c2a633',
+  '#4da2ff','#0088cc','#6f7390','#bfbbbb','#12aaff',
+  '#ff0420','#7b2fff','#f3ba2f','#0033ad','#ff1744',
+];
+
+// Koin terkenal dengan warna & icon kustom
+const KNOWN_COINS = {
+  BTC:   { color:'#f7931a', icon:'₿'  },
+  ETH:   { color:'#627eea', icon:'Ξ'  },
+  SOL:   { color:'#9945ff', icon:'◎'  },
+  BNB:   { color:'#f3ba2f', icon:'B'  },
+  XRP:   { color:'#00aae4', icon:'✕'  },
+  ADA:   { color:'#0033ad', icon:'₳'  },
+  DOGE:  { color:'#c2a633', icon:'Ð'  },
+  AVAX:  { color:'#e84142', icon:'▲'  },
+  DOT:   { color:'#e6007a', icon:'●'  },
+  LINK:  { color:'#2a5ada', icon:'⬡'  },
+  MATIC: { color:'#8247e5', icon:'⬟'  },
+  POL:   { color:'#8247e5', icon:'⬟'  },
+  INJ:   { color:'#00c3ff', icon:'I'  },
+  OP:    { color:'#ff0420', icon:'○'  },
+  ARB:   { color:'#12aaff', icon:'△'  },
+  SUI:   { color:'#4da2ff', icon:'S'  },
+  TIA:   { color:'#7b2fff', icon:'☽'  },
+  TON:   { color:'#0088cc', icon:'💎' },
+  NEAR:  { color:'#00c08b', icon:'N'  },
+  ATOM:  { color:'#6f7390', icon:'⚛'  },
+  LTC:   { color:'#bfbbbb', icon:'Ł'  },
+  UNI:   { color:'#ff007a', icon:'🦄' },
+  AAVE:  { color:'#b6509e', icon:'A'  },
+  MKR:   { color:'#1aab9b', icon:'M'  },
+  SNX:   { color:'#00d1ff', icon:'S'  },
+  FIL:   { color:'#0090ff', icon:'F'  },
+  ICP:   { color:'#29abe2', icon:'∞'  },
+  HBAR:  { color:'#222222', icon:'ℏ'  },
+  VET:   { color:'#15bdff', icon:'V'  },
+  APT:   { color:'#00c2a8', icon:'A'  },
+  FTM:   { color:'#1969ff', icon:'F'  },
+  GRT:   { color:'#6f4cff', icon:'G'  },
+  CRV:   { color:'#d9334f', icon:'C'  },
+  SAND:  { color:'#04adef', icon:'S'  },
+  MANA:  { color:'#ff2d55', icon:'M'  },
+  AXS:   { color:'#0055d4', icon:'A'  },
+  ALGO:  { color:'#000000', icon:'A'  },
+  EGLD:  { color:'#1d2040', icon:'E'  },
+  FLOW:  { color:'#00ef8b', icon:'F'  },
+  RUNE:  { color:'#33ff99', icon:'R'  },
+  PEPE:  { color:'#4caf50', icon:'🐸' },
+  WIF:   { color:'#9c27b0', icon:'🐕' },
+  BONK:  { color:'#f57c00', icon:'🐶' },
+  JUP:   { color:'#c2410c', icon:'J'  },
+  PYTH:  { color:'#6d28d9', icon:'P'  },
+  SEI:   { color:'#9d174d', icon:'S'  },
+  STRK:  { color:'#e11d48', icon:'S'  },
+  BLUR:  { color:'#ff6600', icon:'B'  },
+  ENS:   { color:'#5298ff', icon:'E'  },
+  LDO:   { color:'#f2d846', icon:'L'  },
+  RENDER:{ color:'#16b3ff', icon:'R'  },
+  WLD:   { color:'#000000', icon:'W'  },
+  ORDI:  { color:'#f7931a', icon:'○'  },
+  SATS:  { color:'#f7931a', icon:'S'  },
+};
+
+// Buat objek pair dari symbol string
+function makePair(sym, colorIdx) {
+  const base = sym.replace('USDT','').replace('BUSD','');
+  const known = KNOWN_COINS[base] || {};
+  return {
+    sym,
+    name:  base,
+    color: known.color || COLOR_PALETTE[colorIdx % COLOR_PALETTE.length],
+    icon:  known.icon  || base.charAt(0),
+  };
+}
+
+// Fetch semua USDT pair aktif dari Binance Exchange Info + filter volume
+async function fetchAllPairs() {
+  setProgress(true, 'Mengambil daftar semua pair USDT dari Binance...', 0);
+
+  // Step 1: Ambil semua ticker 24hr sekaligus (berisi volume)
+  const tickerRes  = await fetch(BINANCE_TICKER);
+  const tickerData = await tickerRes.json();
+
+  const minVol  = parseFloat($('minVol').value);
+  const maxPairs = parseInt($('maxPairs').value);
+
+  // Filter: hanya USDT pair, volume memenuhi syarat, harga > 0
+  const filtered = tickerData
+    .filter(t =>
+      t.symbol.endsWith('USDT') &&
+      !t.symbol.includes('UP') &&      // exclude leveraged tokens
+      !t.symbol.includes('DOWN') &&
+      !t.symbol.includes('BULL') &&
+      !t.symbol.includes('BEAR') &&
+      parseFloat(t.quoteVolume) >= minVol &&
+      parseFloat(t.lastPrice) > 0
+    )
+    .sort((a, b) => parseFloat(b.quoteVolume) - parseFloat(a.quoteVolume)) // urutkan volume tertinggi
+    .slice(0, maxPairs);
+
+  // Simpan ke livePrices sekaligus
+  filtered.forEach(t => {
+    livePrices[t.symbol] = {
+      price:  parseFloat(t.lastPrice),
+      change: parseFloat(t.priceChangePercent),
+      vol:    parseFloat(t.quoteVolume),
+      high:   parseFloat(t.highPrice),
+      low:    parseFloat(t.lowPrice),
+      dir:    '',
+    };
+  });
+
+  PAIRS = filtered.map((t, i) => makePair(t.symbol, i));
+
+  setProgress(true, `Ditemukan ${PAIRS.length} pair USDT aktif`, 5);
+  return PAIRS;
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════════════════
+let ws            = null;
+let livePrices    = {};   // sym → { price, change, vol, high, low }
+let scanResults   = [];   // array of analyzed coins
+let activeFilter  = 'all';
+let sortField     = 'score';
+let sortDir       = -1;
+let isScanning    = false;
+let detailIdx     = null;
+let wsConnected   = false;
+let autoRefresh   = null;
+
+// ═══════════════════════════════════════════════════════════════
+//  HELPERS
+// ═══════════════════════════════════════════════════════════════
+const $ = id => document.getElementById(id);
+const fmtP = p => p >= 1000 ? '$'+p.toLocaleString('en',{minimumFractionDigits:2,maximumFractionDigits:2})
+                : p >= 1    ? '$'+p.toFixed(3)
+                : '$'+p.toFixed(5);
+const fmtV = v => v >= 1e9 ? '$'+(v/1e9).toFixed(2)+'B' : v >= 1e6 ? '$'+(v/1e6).toFixed(1)+'M' : '$'+(v/1e3).toFixed(0)+'K';
+const clamp = (v,mn,mx) => Math.min(mx, Math.max(mn, v));
+
+// ═══════════════════════════════════════════════════════════════
+//  WEBSOCKET — harga realtime
+// ═══════════════════════════════════════════════════════════════
+function connectWS() {
+  if (ws) { try { ws.close(); } catch(e){} }
+
+  setWSStatus('loading');
+
+  ws = new WebSocket(BINANCE_WS);
+
+  ws.onopen = () => {
+    wsConnected = true;
+    setWSStatus('connected');
+    toast('✓ WebSocket Binance terhubung');
+  };
+
+  ws.onmessage = e => {
+    try {
+      const tickers = JSON.parse(e.data);
+      const pairSet = new Set(PAIRS.map(p => p.sym));
+      tickers.forEach(t => {
+        const sym = t.s;
+        if (!pairSet.has(sym)) return;
+        const prev = livePrices[sym];
+        livePrices[sym] = {
+          price:  parseFloat(t.c),
+          change: parseFloat(t.P),
+          vol:    parseFloat(t.q),
+          high:   parseFloat(t.h),
+          low:    parseFloat(t.l),
+          dir:    prev ? (parseFloat(t.c) > prev.price ? 'up' : parseFloat(t.c) < prev.price ? 'dn' : '') : '',
+        };
+      });
+      updateLivePricesInTable();
+      $('liveTime').textContent = new Date().toLocaleTimeString('id-ID');
+    } catch(_) {}
+  };
+
+  ws.onerror = () => setWSStatus('error');
+  ws.onclose = () => {
+    wsConnected = false;
+    setWSStatus('error');
+    setTimeout(connectWS, 4000); // auto-reconnect
+  };
+}
+
+function setWSStatus(state) {
+  const dot = $('wsDot');
+  const lbl = $('wsStatus');
+  dot.className = 'ws-dot ' + state;
+  lbl.className = 'status-ws ' + (state === 'connected' ? 'on' : state === 'error' ? 'err' : 'loading');
+  lbl.textContent = state === 'connected' ? 'LIVE' : state === 'error' ? 'ERROR — RECONNECTING' : 'CONNECTING...';
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  BINANCE REST — ambil candle untuk Fibonacci + FRVP
+// ═══════════════════════════════════════════════════════════════
+async function fetchCandles(sym) {
+  const tf    = $('tfSelect').value;
+  const limit = $('candleLimit').value;
+  const url   = `${BINANCE_REST}?symbol=${sym}&interval=${tf}&limit=${limit}`;
+  const res   = await fetch(url);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return await res.json();
+  // candle format: [openTime, open, high, low, close, volume, ...]
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  FIBONACCI CALCULATOR
+// ═══════════════════════════════════════════════════════════════
+const FIB_LEVELS = [0, 0.236, 0.382, 0.5, 0.618, 0.75, 0.786, 0.886, 1.0];
+
+function calcFib(high, low) {
+  const range = high - low;
+  const levels = {};
+  FIB_LEVELS.forEach(l => { levels[l] = high - range * l; });
+  return levels;
+}
+
+function fibZoneStatus(price, fibs) {
+  const nearPct = parseFloat($('nearPct').value) / 100;
+  const f786    = fibs[0.786];
+  const f750    = fibs[0.75];
+  const zLow    = Math.min(f786, f750);
+  const zHigh   = Math.max(f786, f750);
+
+  if (price >= zLow && price <= zHigh)               return 'at';
+  if (price >= zLow*(1-nearPct) && price <= zHigh*(1+nearPct)) return 'near';
+  if (price > zHigh) return 'above';
+  return 'below';
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  FRVP CALCULATOR — Fixed Range Volume Profile
+// ═══════════════════════════════════════════════════════════════
+function calcFRVP(candles, bins = 24) {
+  const highs  = candles.map(c => parseFloat(c[2]));
+  const lows   = candles.map(c => parseFloat(c[3]));
+  const rangeH = Math.max(...highs);
+  const rangeL = Math.min(...lows);
+  const step   = (rangeH - rangeL) / bins;
+
+  // Init bins
+  const profile = Array.from({length: bins}, (_, i) => ({
+    priceHigh: rangeH - step * i,
+    priceLow:  rangeH - step * (i + 1),
+    priceMid:  rangeH - step * (i + 0.5),
+    vol: 0,
+  }));
+
+  // Distribute volume across touched bins for each candle
+  candles.forEach(c => {
+    const cHigh = parseFloat(c[2]);
+    const cLow  = parseFloat(c[3]);
+    const cVol  = parseFloat(c[5]);  // base volume
+    const candleRange = cHigh - cLow || 1;
+
+    profile.forEach(bin => {
+      const overlap = Math.min(cHigh, bin.priceHigh) - Math.max(cLow, bin.priceLow);
+      if (overlap > 0) {
+        bin.vol += cVol * (overlap / candleRange);
+      }
+    });
+  });
+
+  // Find POC (max volume bin)
+  const poc = profile.reduce((max, b) => b.vol > max.vol ? b : max, profile[0]);
+
+  // Value Area = 70% of total volume centered on POC
+  const totalVol = profile.reduce((s, b) => s + b.vol, 0);
+  const vaTarget = totalVol * 0.70;
+  let vaVol = poc.vol;
+  let vaIdxH = profile.indexOf(poc);
+  let vaIdxL = vaIdxH;
+
+  while (vaVol < vaTarget) {
+    const upVol   = vaIdxH < profile.length-1 ? profile[vaIdxH+1].vol : 0;
+    const dnVol   = vaIdxL > 0                ? profile[vaIdxL-1].vol : 0;
+    if (upVol === 0 && dnVol === 0) break;
+    if (upVol >= dnVol) { vaIdxH++; vaVol += upVol; }
+    else                { vaIdxL--; vaVol += dnVol; }
+  }
+
+  return {
+    profile,
+    poc:    poc.priceMid,
+    vah:    profile[vaIdxH].priceHigh,
+    val:    profile[vaIdxL].priceLow,
+    maxVol: Math.max(...profile.map(b => b.vol)),
+    rangeH,
+    rangeL,
+  };
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  SCORING
+// ═══════════════════════════════════════════════════════════════
+function calcScore(fibZone, frvpNode, volConc, change) {
+  let s = 0;
+  if      (fibZone === 'at')    s += 45;
+  else if (fibZone === 'near')  s += 30;
+  else if (fibZone === 'above') s += 12;
+  else                          s +=  4;
+
+  if      (frvpNode === 'POC') s += 30;
+  else if (frvpNode === 'VAL') s += 15;
+  else                         s +=  8;
+
+  if      (volConc > 70) s += 15;
+  else if (volConc > 40) s +=  8;
+
+  if      (change > 0  && change < 5)  s += 10;
+  else if (change < 0  && change > -3) s +=  6;
+
+  return clamp(s, 0, 100);
+}
+
+function scoreToSignal(score) {
+  if (score >= 80) return 'strong-buy';
+  if (score >= 60) return 'buy';
+  if (score >= 40) return 'watch';
+  if (score >= 20) return 'neutral';
+  return 'sell';
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  SCAN — fetch candle, hitung Fib + FRVP, score
+// ═══════════════════════════════════════════════════════════════
+async function analyzeCoin(pair) {
+  const live = livePrices[pair.sym];
+  if (!live) return null;
+
+  let candles;
+  try {
+    candles = await fetchCandles(pair.sym);
+  } catch(e) {
+    console.warn(`Gagal fetch candle ${pair.sym}:`, e.message);
+    return null;
+  }
+
+  const highs     = candles.map(c => parseFloat(c[2]));
+  const lows      = candles.map(c => parseFloat(c[3]));
+  const swingHigh = Math.max(...highs);
+  const swingLow  = Math.min(...lows);
+
+  const fibs    = calcFib(swingHigh, swingLow);
+  const frvp    = calcFRVP(candles);
+  const fibZone = fibZoneStatus(live.price, fibs);
+
+  // Determine which FRVP node price is closest to
+  const distPOC = Math.abs(live.price - frvp.poc);
+  const distVAH = Math.abs(live.price - frvp.vah);
+  const distVAL = Math.abs(live.price - frvp.val);
+  let frvpNode  = 'MID';
+  const minDist = Math.min(distPOC, distVAH, distVAL);
+  if (minDist === distPOC) frvpNode = 'POC';
+  else if (minDist === distVAH) frvpNode = 'VAH';
+  else frvpNode = 'VAL';
+
+  const volConc = clamp(Math.round((frvp.maxVol > 0 ? 1 : 0) * 100 * (1 - distPOC / (swingHigh - swingLow || 1))), 10, 100);
+  const score   = calcScore(fibZone, frvpNode, volConc, live.change);
+
+  return {
+    ...pair,
+    price:     live.price,
+    change:    live.change,
+    vol:       live.vol,
+    swingHigh, swingLow,
+    fibs,
+    fibZone,
+    fib786:    fibs[0.786],
+    fib750:    fibs[0.75],
+    frvp,
+    frvpNode,
+    volConc,
+    score,
+    signal:    scoreToSignal(score),
+  };
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  PROGRESS BAR
+// ═══════════════════════════════════════════════════════════════
+function setProgress(show, label = '', pct = 0, detail = '') {
+  const wrap = $('progressWrap');
+  wrap.style.display = show ? 'block' : 'none';
+  if (show) {
+    $('progressLabel').textContent = label;
+    $('progressPct').textContent   = Math.round(pct) + '%';
+    $('progressBar').style.width   = pct + '%';
+    $('progressDetail').innerHTML = detail;
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  SCAN — dynamic: fetch semua pair, candle, Fib + FRVP
+// ═══════════════════════════════════════════════════════════════
+async function startScan() {
+  if (isScanning) return;
+  isScanning = true;
+  clearInterval(autoRefresh);
+
+  const btn = $('scanBtn');
+  btn.disabled = true;
+  btn.classList.add('scanning');
+  btn.textContent = '⟳ SCANNING...';
+
+  setTableLoading();
+  setProgress(true, 'Menghubungkan ke Binance...', 0);
+
+  // 1. Connect WebSocket jika belum
+  if (!wsConnected) {
+    connectWS();
+    await sleep(2000);
+  }
+
+  // 2. Fetch semua pair USDT aktif + filter volume
+  try {
+    await fetchAllPairs();
+  } catch(e) {
+    toast('✗ Gagal fetch pair list: ' + e.message);
+    setProgress(false);
+    btn.disabled = false; btn.classList.remove('scanning'); btn.textContent = '▶ START SCAN';
+    isScanning = false;
+    return;
+  }
+
+  const total = PAIRS.length;
+  $('hTotal').textContent = total + ' pair';
+  setProgress(true, `Menganalisis ${total} pair...`, 5, `0 / ${total} selesai`);
+
+  // 3. Analyze dalam batch 5, dengan progress update
+  const results = [];
+  const BATCH   = 5;
+
+  for (let i = 0; i < PAIRS.length; i += BATCH) {
+    const batch   = PAIRS.slice(i, i + BATCH);
+    const batchRes = await Promise.all(batch.map(analyzeCoin));
+    batchRes.forEach(r => { if (r) results.push(r); });
+
+    const done  = Math.min(i + BATCH, total);
+    const pct   = 5 + (done / total) * 90;
+    const strong = results.filter(r => r.signal === 'strong-buy').length;
+    setProgress(true,
+      `Menganalisis ${total} pair...`,
+      pct,
+      `${done} / ${total} selesai &nbsp;·&nbsp; <span style="color:var(--green)">${strong} strong buy</span> ditemukan`
+    );
+
+    // Render intermediate results setiap 20 selesai
+    if (done % 20 === 0 || done === total) {
+      scanResults = [...results];
+      renderTable();
+      updateHeaderStats();
+    }
+
+    await sleep(200);
+  }
+
+  scanResults = results;
+  renderTable();
+  updateHeaderStats();
+
+  setProgress(false);
+  btn.disabled = false;
+  btn.classList.remove('scanning');
+  btn.textContent = '↺ RE-SCAN';
+  isScanning = false;
+
+  toast(`✓ Scan selesai — ${results.length} pair · ${results.filter(r=>r.signal==='strong-buy').length} strong buy`);
+
+  // Auto-refresh harga dari WS setiap 60 detik
+  autoRefresh = setInterval(() => {
+    if (isScanning) return;
+    scanResults.forEach(coin => {
+      const live = livePrices[coin.sym];
+      if (!live) return;
+      coin.price   = live.price;
+      coin.change  = live.change;
+      coin.vol     = live.vol;
+      coin.fibZone = fibZoneStatus(live.price, coin.fibs);
+      coin.score   = calcScore(coin.fibZone, coin.frvpNode, coin.volConc, live.change);
+      coin.signal  = scoreToSignal(coin.score);
+    });
+    renderTable();
+    updateHeaderStats();
+  }, 60000);
+}
+
+function sleep(ms) { return new Promise(res => setTimeout(res, ms)); }
+
+// ═══════════════════════════════════════════════════════════════
+//  LIVE PRICE UPDATE (dari WebSocket, tiap tick)
+// ═══════════════════════════════════════════════════════════════
+function updateLivePricesInTable() {
+  if (!scanResults.length) return;
+  scanResults.forEach(coin => {
+    const live = livePrices[coin.sym];
+    if (!live) return;
+    const cell = document.querySelector(`[data-price-sym="${coin.sym}"]`);
+    if (!cell) return;
+    const oldPrice = coin.price;
+    coin.price     = live.price;
+    coin.change    = live.change;
+    coin.fibZone   = fibZoneStatus(live.price, coin.fibs);
+    if (Math.abs(live.price - oldPrice) > 0) {
+      cell.textContent = fmtP(live.price);
+      cell.className   = 'price-cell ' + (live.dir === 'up' ? 'price-flash-up' : live.dir === 'dn' ? 'price-flash-dn' : '');
+    }
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  RENDER TABLE
+// ═══════════════════════════════════════════════════════════════
+const FIB_ZONE_META = {
+  at:    { text:'● AT 0.786',    cls:'at'    },
+  near:  { text:'◈ NEAR 0.786',  cls:'near'  },
+  above: { text:'↑ ABOVE 0.786', cls:'above' },
+  below: { text:'↓ BELOW 0.786', cls:'below' },
+};
+const SIGNAL_META = {
+  'strong-buy': { text:'★ STRONG BUY', cls:'strong-buy' },
+  'buy':        { text:'▲ BUY',         cls:'buy'       },
+  'watch':      { text:'◉ WATCH',       cls:'watch'     },
+  'neutral':    { text:'— NEUTRAL',     cls:'neutral'   },
+  'sell':       { text:'▼ SELL',        cls:'sell'      },
+};
+
+function renderTable() {
+  const tbody = $('tbody');
+  let data = activeFilter === 'all' ? [...scanResults] : scanResults.filter(d => d.signal === activeFilter);
+
+  const fns = { sym: d=>d.sym, price: d=>d.price, change: d=>d.change, vol: d=>d.vol, score: d=>d.score, fib786: d=>d.fib786 };
+  data.sort((a,b) => ((fns[sortField]||fns.score)(a) - (fns[sortField]||fns.score)(b)) * sortDir);
+
+  if (!data.length) {
+    tbody.innerHTML = `<tr class="empty-row"><td colspan="9">Tidak ada sinyal untuk filter ini.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = data.map(d => {
+    const fzm  = FIB_ZONE_META[d.fibZone];
+    const sgm  = SIGNAL_META[d.signal];
+    const volW = d.volConc;
+    const volC = volW > 70 ? 'hi' : volW > 40 ? 'md' : 'lo';
+    const idx  = scanResults.indexOf(d);
+    return `
+    <tr onclick="openDetail(${idx})">
+      <td><div class="coin-cell">
+        <div class="coin-icon" style="background:${d.color}">${d.icon}</div>
+        <div><div class="coin-name">${d.sym.replace('USDT','')}</div><div class="coin-pair">${d.sym}</div></div>
+      </div></td>
+      <td><span class="price-cell" data-price-sym="${d.sym}">${fmtP(d.price)}</span></td>
+      <td class="change ${d.change>=0?'up':'dn'}">${d.change>=0?'+':''}${d.change.toFixed(2)}%</td>
+      <td><span class="fib-zone ${fzm.cls}">${fzm.text}</span></td>
+      <td style="color:var(--gold)">${fmtP(d.fib786)}</td>
+      <td><div class="frvp-wrap">
+        <div class="frvp-bar-bg"><div class="frvp-bar-fill ${volC}" style="width:${volW}%"></div></div>
+        <span class="frvp-tag ${d.frvpNode.toLowerCase()}">${d.frvpNode}</span>
+      </div></td>
+      <td>${fmtV(d.vol)}</td>
+      <td><div class="score-wrap">
+        <div class="score-bar"><div class="score-fill" style="width:${d.score}%"></div></div>
+        <span style="color:${d.score>70?'var(--green)':d.score>45?'var(--gold)':'var(--red)'}; font-size:13px; font-weight:700">${d.score}</span>
+      </div></td>
+      <td><span class="signal ${sgm.cls}">${sgm.text}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+function setTableLoading() {
+  $('tbody').innerHTML = `<tr class="empty-row"><td colspan="9"><span class="spinner">⟳</span> Mengambil data candle dari Binance...</td></tr>`;
+}
+
+function updateHeaderStats() {
+  $('hTotal').textContent   = scanResults.length;
+  $('hStrong').textContent  = scanResults.filter(r=>r.signal==='strong-buy').length;
+  $('hWatch').textContent   = scanResults.filter(r=>r.signal==='watch').length;
+  $('hUpdated').textContent = new Date().toLocaleTimeString('id-ID');
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  DETAIL PANEL
+// ═══════════════════════════════════════════════════════════════
+function openDetail(idx) {
+  const d = scanResults[idx];
+  if (!d) return;
+  detailIdx = idx;
+
+  const dist = ((d.price - d.fib786) / d.fib786 * 100).toFixed(2);
+
+  // Fibonacci rows
+  const fibRows = [...FIB_LEVELS].reverse().map(l => {
+    const p    = d.fibs[l];
+    if (p === undefined) return '';
+    const isCur = Math.abs(d.price - p) / p < 0.015;
+    const isGld = l === 0.786 || l === 0.75;
+    let badge = '';
+    if (isCur)      badge = `<span class="fib-badge cur">▶ HARGA</span>`;
+    else if (l < 0.5) badge = `<span class="fib-badge sup">SUPPORT</span>`;
+    else if (l > 0.75) badge = `<span class="fib-badge res">RESIST</span>`;
+    if (isGld) badge += `<span class="fib-badge golden">GOLDEN</span>`;
+    return `<div class="fib-row ${isCur?'current':''}">
+      <span class="fib-lv" style="${isGld?'color:var(--gold);font-size:13px':''}">${(l*100).toFixed(1)}%</span>
+      <span class="fib-px" style="${isGld?'color:var(--gold)':''}">${fmtP(p)}</span>
+      ${badge}
+    </div>`;
+  }).join('');
+
+  // FRVP visual (profile bins)
+  const frvpRows = d.frvp.profile.map(bin => {
+    const w     = d.frvp.maxVol > 0 ? (bin.vol / d.frvp.maxVol * 100).toFixed(1) : 0;
+    const isPoc = Math.abs(bin.priceMid - d.frvp.poc) < (d.swingHigh - d.swingLow) / d.frvp.profile.length;
+    const color = isPoc ? 'var(--accent)' : w > 60 ? 'var(--purple)' : 'var(--dim)';
+    return `<div class="frvp-row">
+      <span class="frvp-pl">${fmtP(bin.priceMid)}</span>
+      <div class="frvp-vb" style="width:${Math.max(3,w)}%;background:${color};opacity:${isPoc?1:0.55}"></div>
+      ${isPoc ? '<span style="font-size:10px;color:var(--accent);margin-left:5px">◄ POC</span>' : ''}
+    </div>`;
+  }).join('');
+
+  const sgm = SIGNAL_META[d.signal];
+
+  $('detailContent').innerHTML = `
+    <div class="detail-header">
+      <div class="detail-icon" style="background:${d.color}">${d.icon}</div>
+      <div>
+        <div class="detail-name">${d.sym.replace('USDT','')} / USDT</div>
+        <div class="detail-price">${fmtP(d.price)} <span class="change ${d.change>=0?'up':'dn'}" style="font-size:14px">${d.change>=0?'+':''}${d.change.toFixed(2)}%</span></div>
+      </div>
+    </div>
+
+    <div style="margin-bottom:18px; display:flex; align-items:center; gap:12px">
+      <span class="signal ${sgm.cls}" style="font-size:13px">${sgm.text}</span>
+      <span style="font-size:12px;color:var(--dim)">Score: <strong style="color:var(--text)">${d.score}/100</strong></span>
+    </div>
+
+    <div class="metrics-grid">
+      <div class="metric-card"><div class="metric-label">Fib 0.786</div><div class="metric-val" style="color:var(--gold)">${fmtP(d.fib786)}</div></div>
+      <div class="metric-card"><div class="metric-label">Fib 0.750</div><div class="metric-val" style="color:var(--gold)">${fmtP(d.fib750)}</div></div>
+      <div class="metric-card"><div class="metric-label">Jarak ke 0.786</div><div class="metric-val" style="color:${Math.abs(parseFloat(dist))<2?'var(--green)':'var(--text)'}">${dist>0?'+':''}${dist}%</div></div>
+      <div class="metric-card"><div class="metric-label">FRVP POC</div><div class="metric-val" style="color:var(--accent)">${fmtP(d.frvp.poc)}</div></div>
+      <div class="metric-card"><div class="metric-label">VAH</div><div class="metric-val" style="color:var(--green)">${fmtP(d.frvp.vah)}</div></div>
+      <div class="metric-card"><div class="metric-label">VAL</div><div class="metric-val" style="color:var(--red)">${fmtP(d.frvp.val)}</div></div>
+      <div class="metric-card"><div class="metric-label">Swing High</div><div class="metric-val">${fmtP(d.swingHigh)}</div></div>
+      <div class="metric-card"><div class="metric-label">Swing Low</div><div class="metric-val">${fmtP(d.swingLow)}</div></div>
+    </div>
+
+    <div class="fib-ladder">
+      <div class="sec-title">Fibonacci Retracement Levels</div>
+      ${fibRows}
+    </div>
+
+    <div class="sec-title">Fixed Range Volume Profile (${$('tfSelect').value.toUpperCase()} × ${$('candleLimit').value} candle)</div>
+    <div class="frvp-visual">${frvpRows}</div>
+
+    <div class="note-box">
+      <span style="color:var(--gold);font-weight:700">CATATAN STRATEGI</span><br>
+      Harga saat ini <strong style="color:var(--text)">${Math.abs(parseFloat(dist))<1.5?'TEPAT DI':parseFloat(dist)>0?'DI ATAS':'DI BAWAH'}</strong> zona Fibonacci 0.786.
+      FRVP menunjukkan node <strong style="color:var(--accent)">${d.frvpNode}</strong> paling dekat.
+      ${d.signal==='strong-buy' ? '<br><span style="color:var(--green)">✓ Confluence kuat — harga di level Fib golden zone dengan dukungan FRVP POC. Perhatikan konfirmasi candle sebelum entry.</span>' : ''}
+      ${d.signal==='buy' ? '<br><span style="color:var(--green)">✓ Setup buy terbentuk. Tunggu candle konfirmasi di zona 0.75–0.786.</span>' : ''}
+      ${d.signal==='watch' ? '<br><span style="color:var(--gold)">◉ Set alert di level Fib 0.786 = ${fmtP(d.fib786)} dan tunggu FRVP POC confluence.</span>' : ''}
+      <br><span style="color:var(--red); font-size:10px">⚠ Bukan saran keuangan. Lakukan riset sendiri sebelum trading.</span>
+    </div>
+  `;
+
+  $('detailPanel').classList.add('open');
+  $('overlay').classList.add('show');
+}
+
+function closeDetail() {
+  $('detailPanel').classList.remove('open');
+  $('overlay').classList.remove('show');
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  UI CONTROLS
+// ═══════════════════════════════════════════════════════════════
+function setFilter(el, filter) {
+  document.querySelectorAll('.tag-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  activeFilter = filter;
+  if (scanResults.length) renderTable();
+}
+
+function sortBy(field) {
+  if (sortField === field) sortDir *= -1; else { sortField = field; sortDir = -1; }
+  document.querySelectorAll('thead th').forEach(th => {
+    th.classList.remove('sorted');
+    if (th.getAttribute('onclick') === `sortBy('${field}')`) th.classList.add('sorted');
+  });
+  if (scanResults.length) renderTable();
+}
+
+function onTFChange() {
+  $('tfDisplay').textContent = $('tfSelect').value.toUpperCase();
+}
+
+function toast(msg) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3200);
+}
+
+// Clock
+setInterval(() => {
+  if (!wsConnected) $('liveTime').textContent = new Date().toLocaleTimeString('id-ID');
+}, 1000);
+
+// Connect WS on load
+connectWS();
+</script>
+</body>
+</html>
